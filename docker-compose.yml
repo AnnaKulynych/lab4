@@ -1,0 +1,32 @@
+services:
+  casdoor:
+    image: casbin/casdoor:latest
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      driverName: mysql
+      dataSourceName: "root:123456@tcp(casdoor-db:3306)/"
+      dbName: casdoor
+      RUNNING_IN_DOCKER: "true"
+    depends_on:
+      - casdoor-db
+
+  casdoor-db:
+    image: mysql:8
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: "123456"
+      MYSQL_DATABASE: casdoor
+    ports:
+      - "3306:3306"
+
+  nginx:
+    image: nginx:latest
+    ports:
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    depends_on:
+      - casdoor

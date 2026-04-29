@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Lab 3: OIDC Integration</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            margin: 40px;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: auto;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+
+        button {
+            padding: 10px 20px;
+            cursor: pointer;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            margin-right: 10px;
+        }
+
+        pre {
+            background: #f4f4f4;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            min-height: 50px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>OIDC Лабораторна</h1>
+        <p>1. Спочатку увійдіть через систему IAM:</p>
+        <button onclick="location.href='/login'">Увійти (Casdoor)</button>
+
+        <p>2. Отримайте захищені дані:</p>
+        <button onclick="getUserInfo()">Отримати User Info</button>
+
+        <h3>Результат:</h3>
+        <pre id="result">Тут з'являться дані про користувача...</pre>
+    </div>
+
+    <script>
+        async function getUserInfo() {
+            const resultDisplay = document.getElementById('result');
+            try {
+                const res = await fetch('/user-info');
+                if (res.status === 401) {
+                    resultDisplay.innerText = "Помилка 401: Ви не авторизовані!";
+                    return;
+                }
+                const data = await res.json();
+                resultDisplay.innerText = JSON.stringify(data, null, 2);
+            } catch (err) {
+                resultDisplay.innerText = "Помилка при запиті.";
+            }
+        }
+    </script>
+</body>
+
+</html>
