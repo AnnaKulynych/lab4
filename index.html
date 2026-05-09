@@ -3,69 +3,117 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Lab 3: OIDC Integration</title>
+    <title>Lab 4: Secure WebSockets & Protobuf</title>
+    <script src="https://cdn.rawgit.com/protobufjs/protobuf.js/6.11.2/dist/protobuf.min.js"></script>
     <style>
         body {
             font-family: sans-serif;
             margin: 40px;
-            line-height: 1.6;
+            background: #f9f9f9;
         }
 
         .container {
             max-width: 600px;
             margin: auto;
             padding: 20px;
-            border: 1px solid #ddd;
+            background: white;
             border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .price-card {
+            border: 1px solid #eee;
+            padding: 10px;
+            margin: 10px 0;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .symbol {
+            font-weight: bold;
+            color: #007bff;
         }
 
         button {
-            padding: 10px 20px;
+            padding: 8px 15px;
             cursor: pointer;
-            background: #007bff;
+            background: #28a745;
             color: white;
             border: none;
             border-radius: 4px;
-            margin-right: 10px;
         }
 
-        pre {
-            background: #f4f4f4;
-            padding: 15px;
-            border-radius: 4px;
-            overflow-x: auto;
-            min-height: 50px;
+        .login-btn {
+            background: #007bff;
         }
     </style>
 </head>
 
 <body>
     <div class="container">
-        <h1>OIDC Лабораторна</h1>
-        <p>1. Спочатку увійдіть через систему IAM:</p>
-        <button onclick="location.href='/login'">Увійти (Casdoor)</button>
+        <h1>Крипто-Трекер (Lab 4)</h1>
 
-        <p>2. Отримайте захищені дані:</p>
-        <button onclick="getUserInfo()">Отримати User Info</button>
+        <button class="login-btn" onclick="location.href='/login'">1. Авторизуватися (OIDC)</button>
+        <hr>
 
-        <h3>Результат:</h3>
-        <pre id="result">Тут з'являться дані про користувача...</pre>
+        <p>2. Підписатися на ресурси:</p>
+        <button onclick="subscribe('btcusdt')">BTC/USDT</button>
+        <button onclick="subscribe('ethusdt')">ETH/USDT</button>
+        <button onclick="subscribe('solusdt')">SOL/USDT</button>
+
+        <h3>Дані в реальному часі (Protobuf):</h3>
+        <div id="prices-list"></div>
     </div>
 
     <script>
-        async function getUserInfo() {
-            const resultDisplay = document.getElementById('result');
-            try {
-                const res = await fetch('/user-info');
-                if (res.status === 401) {
-                    resultDisplay.innerText = "Помилка 401: Ви не авторизовані!";
-                    return;
-                }
-                const data = await res.json();
-                resultDisplay.innerText = JSON.stringify(data, null, 2);
-            } catch (err) {
-                resultDisplay.innerText = "Помилка при запиті.";
+        let ws;
+        let CryptoPrice;
+
+        protobuf.load("message.proto", (err, root) => {
+            if (err) console.error(err);
+            CryptoPrice = root.lookupType("CryptoPrice");
+        });
+
+        function connectWS() {
+            if (ws) return;
+
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${protocol}//${window.location.host}`);
+            ws.binaryType = "arraybuffer";
+
+            ws.onmessage = (event) => {
+                const buffer = new Uint8Array(event.data);
+                const message = CryptoPrice.decode(buffer);
+                updateUI(message);
+            };
+
+            ws.onerror = () => alert("Помилка: можливо, ви не авторизовані (401)");
+        }
+
+        function subscribe(symbol) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                connectWS();
             }
+
+            if (ws.readyState === WebSocket.CONNECTING) {
+                ws.onopen = () => {
+                    console.log("З'єднання встановлено, підписуюсь...");
+                    ws.send(JSON.stringify({ type: 'subscribe', symbol: symbol }));
+                };
+            } else if (ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'subscribe', symbol: symbol }));
+            }
+        }
+
+        function updateUI(data) {
+            let el = document.getElementById(`price-${data.symbol}`);
+            if (!el) {
+                el = document.createElement('div');
+                el.id = `price-${data.symbol}`;
+                el.className = 'price-card';
+                document.getElementById('prices-list').appendChild(el);
+            }
+            el.innerHTML = `<span class="symbol">${data.symbol}</span> <span>$${parseFloat(data.price).toFixed(2)}</span>`;
         }
     </script>
 </body>
